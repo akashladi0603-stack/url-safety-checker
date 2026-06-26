@@ -1,12 +1,32 @@
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
 const { URL } = require("url");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json());
-app.use(cors());
+const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",")
+  : [];
+
+app.use(helmet());
+app.use(express.json({ limit: "10kb" }));
+app.use(
+  cors({
+    origin: ALLOWED_ORIGINS.length > 0 ? ALLOWED_ORIGINS : false,
+    methods: ["POST"],
+  })
+);
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api/", apiLimiter);
 
 // Simple mock list of “bad” domains (you can extend)
 const BAD_DOMAIN_KEYWORDS = ["paypa1", "g00gle", "fb-login", "confirm-pay", "secure-payments"];
@@ -51,11 +71,17 @@ function isSuspicious(url) {
 }
 
 // API route
+const MAX_URL_LENGTH = 2048;
+
 app.post("/api/check-url", (req, res) => {
   const { url } = req.body;
 
   if (!url || typeof url !== "string") {
     return res.status(400).json({ error: "Provide a valid URL" });
+  }
+
+  if (url.length > MAX_URL_LENGTH) {
+    return res.status(400).json({ error: "URL exceeds maximum allowed length" });
   }
 
   const isSusp = isSuspicious(url);
