@@ -71,6 +71,10 @@ app.post("/api/check-url", (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+}
+
+module.exports = { app, getDomain, isSuspicious, BAD_DOMAIN_KEYWORDS };
